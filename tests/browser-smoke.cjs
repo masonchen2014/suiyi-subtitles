@@ -80,6 +80,17 @@ const url = 'https://learn.deeplearning.ai/courses/retrieval-augmented-generatio
     await target.filter({ hasText: 'Retrieval Augmented Generation, or RAG' }).waitFor();
     await page.evaluate(() => window.settingsListener({ type: 'settings', settings: { enabled: true, mode: 'translate' } }));
     await target.filter({ hasText: '测试译文：' }).waitFor();
+    // 暂停在字幕间隙时，也应预热下一句，而不是等播放到这一句才发请求。
+    await page.evaluate(() => {
+      window.translationDelay = 800;
+      window.requests = [];
+      document.querySelector('video').currentTime = 3.5;
+      window.settingsListener({ type: 'settings', settings: { enabled: true, mode: 'translate', testRevision: 'paused-gap' } });
+    });
+    await page.waitForFunction(() => window.requests.some(text => text.startsWith('Retrieval Augmented')));
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { document.querySelector('video').currentTime = 4; });
+    await target.filter({ hasText: '测试译文：检索增强生成是本课主题。' }).waitFor({ timeout: 700 });
     // 模型有延迟时，下一条课节字幕提前翻译，切换后能立即显示而非反复丢弃结果。
     await page.evaluate(() => {
       window.translationDelay = 800;

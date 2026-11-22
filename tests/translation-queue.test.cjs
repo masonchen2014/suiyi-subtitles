@@ -7,7 +7,7 @@ function setup() {
   let now = 0;
   const calls = [];
   const context = { Date: { now: () => now }, adapter: { metadata: () => ({}) }, recordVideo() {}, chrome: { runtime: { sendMessage: message => new Promise(resolve => calls.push({ ...message, resolve })) } } };
-  vm.runInNewContext(source.match(/  const newSession = .*;/)[0] + '\nlet session = newSession();\n' + source.slice(source.indexOf('  function pump(context)'), source.indexOf('  function poll()')) + '\nglobalThis.api = { schedule, state: () => session, reset: () => { session = newSession(); } };', context);
+  vm.runInNewContext(source.match(/  const newSession = .*;/)[0] + '\nlet session = newSession();\n' + source.slice(source.indexOf('  function pump(context)'), source.indexOf('  function poll()')) + '\nglobalThis.api = { schedule, prefetch, state: () => session, reset: () => { session = newSession(); } };', context);
   return { ...context.api, calls, advance: ms => { now += ms; }, settle: async (index, result) => { calls[index].resolve(result); await new Promise(resolve => setImmediate(resolve)); } };
 }
 test('prefetch leaves a free slot for current subtitles and promotes queued work', async () => {
@@ -45,4 +45,23 @@ test('an old session cannot launch queued work or contaminate the new session', 
   app.schedule('new', true); await app.settle(0, { text: '旧译文' });
   assert.deepEqual(app.calls.map(call => call.text), ['old', 'new']);
   assert.equal(app.state().results.has('old'), false);
+});
+
+test('timeline gaps prefetch upcoming subtitles without a current subtitle', async () => {
+  const app = setup();
+  app.prefetch({ hasTimeline: true, text: '', upcoming: ['next', 'later'] });
+  assert.equal(app.calls[0].text, 'next');
+  assert.equal(app.state().current, null);
+  await app.settle(0, { text: '下一句' });
+  assert.equal(app.calls[1].text, 'later');
+  app.prefetch({ hasTimeline: true, text: 'next', upcoming: ['next', 'later'] });
+  assert.equal(app.calls.length, 2);
+});
+test('a paused frame can warm its upcoming window, but live captions do not invent future subtitles', () => {
+  const app = setup();
+  app.prefetch({ hasTimeline: false, text: 'live', upcoming: ['unknown'] });
+  assert.equal(app.calls.length, 0);
+  app.prefetch({ hasTimeline: true, text: 'current', upcoming: ['next', 'later'] });
+  assert.deepEqual(app.calls.map(call => call.text), ['current', 'next']);
+  assert.equal(app.state().queue[0], 'later');
 });

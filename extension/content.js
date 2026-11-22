@@ -173,6 +173,13 @@
     if (priority) session.queue.unshift(text); else session.queue.push(text);
     pump(session);
   }
+  function prefetch(frame) {
+    if (!frame.hasTimeline) return;
+    session.current = frame.text || null;
+    if (frame.text) schedule(frame.text, true);
+    // 暂停和字幕间隙也预热有限窗口，译文仍按当前时间显示。
+    for (const next of frame.upcoming) schedule(next);
+  }
   function poll() {
     if (location.href !== lastUrl) { lastUrl = location.href; clear(); loadedUrl = ''; adapter.reset(); session = newSession(); watchedUrl = ''; lastTranscriptSignature = ''; lastRecordedAt = 0; panel.close(); }
     const video = adapter.video();
@@ -194,6 +201,7 @@
     }
     statusButton.textContent = settings.mode === 'direct' ? '随译 · 原字幕模式' : '随译 · 双语已开启';
     const frame = adapter.frame(video);
+    if (settings.mode !== 'direct') prefetch(frame);
     const text = frame.text;
     if (!text) {
       if (last) clear();
@@ -208,10 +216,7 @@
     const displayText = frame.displayText || text;
     source.textContent = settings.mode === 'direct' ? '' : displayText;
     if (settings.mode === 'direct') { last = text; target.className = 'target'; target.textContent = displayText; report('direct'); return; }
-    if (frame.hasTimeline) {
-      schedule(text, true);
-      if (!video.paused) for (const next of frame.upcoming) schedule(next);
-    } else if (text !== last) {
+    if (!frame.hasTimeline && text !== last) {
       clearTimeout(timer);
       timer = setTimeout(() => schedule(text, true), 450);
     } else if (session.results.get(text)?.retryable) {
