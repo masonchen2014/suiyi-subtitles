@@ -7,7 +7,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node --test tests/adapters.test.cjs tests/background.test.cjs tests/models.test.cjs tests/library.test.cjs tests/library-api.test.cjs tests/mcp.test.cjs",
+    "test": "node --test tests/adapters.test.cjs tests/background.test.cjs tests/models.test.cjs tests/library.test.cjs tests/library-api.test.cjs tests/mcp.test.cjs tests/translation-queue.test.cjs",
     "test:browser": "node tests/browser-smoke.cjs && node tests/popup-smoke.cjs && node tests/extension-e2e.cjs",
     "test:live": "node tests/live-course-smoke.cjs"
   },

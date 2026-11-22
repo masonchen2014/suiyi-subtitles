@@ -105,15 +105,18 @@ globalThis.SuiyiModels = (() => {
     try {
       response = await fetcher(call.url, { method: 'POST', headers: call.headers, body: JSON.stringify(call.body), redirect: 'error', signal: AbortSignal.timeout(30000) });
     } catch (error) {
-      if (error.name === 'TimeoutError') throw new Error('模型请求超时，请重试或换用响应更快的模型');
-      throw new Error('无法连接模型服务，请检查接口地址、网络及服务是否启动');
+      if (error.name === 'TimeoutError') throw Object.assign(new Error('模型请求超时，请重试或换用响应更快的模型'), { retryable: true });
+      throw Object.assign(new Error('无法连接模型服务，请检查接口地址、网络及服务是否启动'), { retryable: true });
     }
     if (!response.ok) {
       const hints = { 401: 'API Key 无效或不属于此服务商', 403: '密钥没有模型调用权限', 404: '接口地址或模型 ID 不存在', 429: '额度不足或请求过于频繁' };
-      throw new Error(`模型服务返回 ${response.status}：${hints[response.status] || '请检查服务状态、接口协议与模型配置'}`);
+      throw Object.assign(new Error(`模型服务返回 ${response.status}：${hints[response.status] || '请检查服务状态、接口协议与模型配置'}`), { retryable: response.status === 408 || response.status === 429 || response.status >= 500 });
     }
     let data;
-    try { data = await response.json(); } catch { throw new Error('接口没有返回有效 JSON，请检查 Base URL'); }
+    try { data = await response.json(); } catch (error) {
+      if (error.name === 'TimeoutError' || error.name === 'AbortError') throw Object.assign(new Error('模型响应超时，请稍后重试'), { retryable: true });
+      throw new Error('接口没有返回有效 JSON，请检查 Base URL');
+    }
     return parse(config, data);
   }
   function cacheIdentity(config, text, context = {}) {

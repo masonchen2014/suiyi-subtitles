@@ -133,7 +133,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // URL 仅使用可信发送页面的路径，不向模型发送查询参数或页面凭据。
   const context = { title: message.context?.title, course: message.context?.course, path: new URL(sender.url || sender.tab.url).pathname };
-  translate(message.text, context).then(text => sendResponse({ text })).catch(error => sendResponse({ error: error.name === 'TimeoutError' ? '翻译超时，请稍后重试' : error.message }));
+  translate(message.text, context).then(text => sendResponse({ text })).catch(error => sendResponse({ error: error.name === 'TimeoutError' ? '翻译超时，请稍后重试' : error.message, retryable: error.retryable === true }));
   return true;
 });
 chrome.runtime.onMessageExternal?.addListener((request, sender, sendResponse) => {

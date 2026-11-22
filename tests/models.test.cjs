@@ -90,3 +90,12 @@ test('terminology is domain and target-language scoped; cache separates domains 
   assert.equal(JSON.parse(models.cacheIdentity(base, text, rag))[0], 3);
   assert.equal(models.request(config, text, { title: 'x'.repeat(10000) }).body.translation_options.domains.length < 1100, true);
 });
+
+test('transient model failures are retryable but invalid configuration is not', async () => {
+  for (const status of [401, 403, 404, 408, 429, 500, 503]) {
+    await assert.rejects(models.translate(base, 'Hello', async () => ({ ok: false, status })), error => error.retryable === ([408, 429, 500, 503].includes(status)));
+  }
+  await assert.rejects(models.translate(base, 'Hello', async () => { throw new TypeError('network'); }), error => error.retryable === true);
+  await assert.rejects(models.translate(base, 'Hello', async () => { throw Object.assign(new Error(), { name: 'TimeoutError' }); }), error => error.retryable === true);
+  await assert.rejects(models.translate(base, 'Hello', async () => ({ ok: true, json: async () => { throw Object.assign(new Error(), { name: 'AbortError' }); } })), error => error.retryable === true);
+});

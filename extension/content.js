@@ -1,7 +1,7 @@
 (() => {
   let settings = { enabled: false, mode: 'translate' };
   let last = '', timer, lastUrl = location.href, loadedUrl = '', boundVideo, connectionError = '';
-  const newSession = () => ({ queue: [], pending: new Set(), results: new Map(), active: 0 });
+  const newSession = () => ({ queue: [], pending: new Set(), results: new Map(), active: 0, current: null, inFlight: new Set() });
   let session = newSession();
   let settingsReady = false, watchedUrl = '', lastRecordedAt = 0, lastTranscriptSignature = '';
   function currentRecord() {
@@ -140,21 +140,33 @@
   function pump(context) {
     if (context !== session) return;
     while (context.active < 2 && context.queue.length) {
-      const text = context.queue.shift(); context.active++;
+      const index = context.queue.indexOf(context.current);
+      // 最多一个预翻译请求，给当前字幕保留一个并发位。
+      if (index < 0 && context.active >= 1 && !context.inFlight.has(context.current)) break;
+      const text = context.queue.splice(index >= 0 ? index : 0, 1)[0];
+      const attempts = (context.results.get(text)?.attempts || 0) + 1;
+      context.results.delete(text);
+      context.active++;
+      context.inFlight.add(text);
       chrome.runtime.sendMessage({ type: 'translate', text, context: adapter.metadata() }).then(result => {
-        context.results.set(text, result || { error: '模型未返回结果' });
+        const value = result || { error: '模型未返回结果' };
+        context.results.set(text, value.error ? { ...value, attempts, retryAt: Date.now() + 2000 * 2 ** (attempts - 1) } : value);
         if (context.results.size > 500) context.results.delete(context.results.keys().next().value);
         if (context === session && result?.text) recordVideo(true);
       }).catch(() => context.results.set(text, { error: '插件已更新，请刷新页面' })).finally(() => {
-        context.pending.delete(text); context.active--; pump(context);
+        context.pending.delete(text); context.inFlight.delete(text); context.active--; pump(context);
       });
     }
   }
   function schedule(text, priority = false) {
-    if (!text || session.results.has(text)) return;
+    if (!text) return;
+    if (priority) session.current = text;
+    const previous = session.results.get(text);
+    if (previous && (!priority || !previous.retryable || previous.attempts >= 3 || Date.now() < previous.retryAt)) return;
     if (session.pending.has(text)) {
       const index = session.queue.indexOf(text);
       if (priority && index > 0) { session.queue.splice(index, 1); session.queue.unshift(text); }
+      if (priority) pump(session);
       return;
     }
     session.pending.add(text);
@@ -202,12 +214,14 @@
     } else if (text !== last) {
       clearTimeout(timer);
       timer = setTimeout(() => schedule(text, true), 450);
+    } else if (session.results.get(text)?.retryable) {
+      schedule(text, true);
     }
     last = text;
     const result = session.results.get(text);
     target.className = result?.text ? 'target' : 'target status';
     target.textContent = result?.text ? SuiyiCaptions.displayTranslation(result.text, frame.window, video.currentTime) : result?.error || '翻译中…';
-    if (result?.error) statusButton.textContent = '随译 · 翻译失败，点此设置';
+    if (result?.error) statusButton.textContent = result.retryable && result.attempts < 3 ? '随译 · 请求失败，稍后自动重试' : '随译 · 翻译失败，点此设置';
     report(result?.error ? 'error' : result?.text ? 'translated' : 'translating');
   }
   chrome.runtime.onMessage.addListener(message => {
@@ -228,6 +242,7 @@
     // 跳转后清除尚未发出的预翻译任务；已完成结果仍可回看复用。
     for (const text of session.queue) session.pending.delete(text);
     session.queue = [];
+    session.current = null;
   }, true);
   setInterval(poll, 200);
 })();
