@@ -48,6 +48,9 @@ globalThis.LightSubtitleAdapters = (() => {
   });
   register({
     id: 'youtube', matches: location => location.hostname === 'www.youtube.com',
+    fullTranscript: true,
+    load: options => SuiyiYouTube.load(options),
+    subscribe: callback => SuiyiYouTube.subscribe(callback),
     supports: location => location.pathname.startsWith('/watch'),
     container: video => video.closest('#movie_player'),
     liveText: document => Array.from(document.querySelectorAll('.ytp-caption-window-container .ytp-caption-segment')).map(el => el.textContent).join(' ').replace(/\s+/g, ' ').trim()
@@ -55,11 +58,21 @@ globalThis.LightSubtitleAdapters = (() => {
 
   function create(document, location, fetchPage = fetch) {
     const profile = profiles.find(profile => profile.matches(location)) || { id: 'native' };
-    let raw = [], controller, state = 'idle', cacheKey = '', cached = [];
+    let raw = [], controller, state = 'idle', cacheKey = '', cached = [], language = 'und', complete = false, sourceUrl = '';
+    function update(next) {
+      const cues = SuiyiCaptions.normalize(Array.isArray(next) ? next : next?.cues || []);
+      if (!cues.length) return;
+      raw = cues; cacheKey = '';
+      language = next?.language || profile.language || 'und';
+      complete = Array.isArray(next) ? !!profile.fullTranscript : next?.completeness === 'full';
+      state = 'ready';
+    }
+    profile.subscribe?.(next => { if (sourceUrl === location.href) update(next); });
     function timeline(video) {
       const native = nativeCues(video);
       const cues = raw.length && profile.fullTranscript ? raw : native.length ? native : raw;
-      const key = JSON.stringify(cues);
+      // 完整轨道是稳定快照，不要每 200ms 序列化整部影片的字幕。
+      const key = cues === raw ? raw : JSON.stringify(cues);
       if (key !== cacheKey) { cacheKey = key; cached = SuiyiCaptions.groupSentences(cues); }
       return { raw: cues, sentences: cached };
     }
@@ -78,14 +91,15 @@ globalThis.LightSubtitleAdapters = (() => {
     return {
       id: profile.id,
       get state() { return state; },
-      reset() { controller?.abort(); raw = []; cacheKey = ''; cached = []; state = 'idle'; },
+      reset() { controller?.abort(); sourceUrl = ''; raw = []; cacheKey = ''; cached = []; language = 'und'; complete = false; state = 'idle'; },
       async load(url) {
-        controller?.abort(); const current = controller = new AbortController();
-        raw = []; cacheKey = ''; state = 'loading';
+        controller?.abort(); const current = controller = new AbortController(); sourceUrl = url;
+        raw = []; cacheKey = ''; language = 'und'; complete = false; state = 'loading';
         try {
           const next = profile.load ? await profile.load({ document, url, signal: current.signal, fetchPage }) : [];
           if (current.signal.aborted) return;
-          raw = SuiyiCaptions.normalize(next); state = profile.load && !raw.length ? 'missing' : 'ready';
+          update(next);
+          state = profile.load && !raw.length ? 'missing' : 'ready';
         } catch { if (!current.signal.aborted) state = 'error'; }
       },
       video() {
@@ -105,7 +119,7 @@ globalThis.LightSubtitleAdapters = (() => {
         const track = Array.from(video.textTracks || []).find(track => ['subtitles', 'captions'].includes(track.kind) && track.mode === 'showing');
         const loadedTrack = Array.from(video.querySelectorAll?.('track') || []).some(element => element.track === track && element.readyState === 2);
         const fromProvided = data.raw === raw && raw.length && profile.fullTranscript;
-        return { cues: data.raw, sentences: data.sentences, language: fromProvided ? profile.language || 'und' : track?.language || 'und', completeness: data.raw.length && (loadedTrack || fromProvided) ? 'full' : 'partial' };
+        return { cues: data.raw, sentences: data.sentences, language: fromProvided ? language : track?.language || 'und', completeness: data.raw.length && (loadedTrack || (fromProvided && complete)) ? 'full' : 'partial' };
       },
       metadata() {
         const extra = profile.metadata?.(document, location) || {};

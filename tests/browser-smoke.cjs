@@ -42,7 +42,7 @@ const url = 'https://learn.deeplearning.ai/courses/retrieval-augmented-generatio
       Element.prototype.attachShadow = function(options) { return attach.call(this, { ...options, mode: 'open' }); };
       document.querySelector('video').currentTime = 1;
     });
-    for (const script of JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).content_scripts[0].js) await page.addScriptTag({ path: 'extension/' + script });
+    for (const script of JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).content_scripts.find(entry => entry.world !== 'MAIN').js) await page.addScriptTag({ path: 'extension/' + script });
     await page.waitForTimeout(300);
     await page.locator('[data-light-subtitle] .box').waitFor({ state: 'hidden' });
     await page.locator('[data-suiyi-status] button').filter({ hasText: '未开启' }).waitFor();

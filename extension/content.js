@@ -97,7 +97,8 @@
   function report(phase) {
     if (phase === reportedPhase) return;
     reportedPhase = phase;
-    chrome.runtime.sendMessage({ type: 'reportStatus', phase }).catch(() => {});
+    const video = adapter.video();
+    chrome.runtime.sendMessage({ type: 'reportStatus', phase, hasTimeline: !!video && adapter.frame(video).hasTimeline }).catch(() => {});
   }
   const panel = SuiyiPanel.create({
     getCurrent: currentRecord, getSettings: () => settings,
@@ -201,6 +202,7 @@
     }
     statusButton.textContent = settings.mode === 'direct' ? '随译 · 原字幕模式' : '随译 · 双语已开启';
     const frame = adapter.frame(video);
+    if (settings.mode !== 'direct') statusButton.textContent = frame.hasTimeline ? '随译 · 双语预翻译' : '随译 · 实时翻译';
     if (settings.mode !== 'direct') prefetch(frame);
     const text = frame.text;
     if (!text) {

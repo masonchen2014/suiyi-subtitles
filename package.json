@@ -1,15 +1,19 @@
 {
   "name": "suiyi-subtitles",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "随译：免费、自带 API Key、可自由选择模型的视频双语字幕扩展。",
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node --test tests/adapters.test.cjs tests/background.test.cjs tests/models.test.cjs tests/library.test.cjs tests/library-api.test.cjs tests/mcp.test.cjs tests/translation-queue.test.cjs",
-    "test:browser": "node tests/browser-smoke.cjs && node tests/popup-smoke.cjs && node tests/extension-e2e.cjs",
+    "test": "node --test tests/adapters.test.cjs tests/background.test.cjs tests/models.test.cjs tests/library.test.cjs tests/library-api.test.cjs tests/mcp.test.cjs tests/translation-queue.test.cjs tests/youtube.test.cjs",
+    "test:browser": "node tests/browser-smoke.cjs && node tests/popup-smoke.cjs && node tests/extension-e2e.cjs && node tests/youtube-e2e.cjs",
     "test:live": "node tests/live-course-smoke.cjs"
   },
-  "devDependencies": { "playwright": "1.57.0" }
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
 }

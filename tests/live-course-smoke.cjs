@@ -31,7 +31,7 @@ const { chromium } = require('./helpers/browser.cjs');
       video.pause();
       video.currentTime = 1;
     });
-    for (const script of JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).content_scripts[0].js) await page.addScriptTag({ content: fs.readFileSync('extension/' + script, 'utf8') });
+    for (const script of JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).content_scripts.find(entry => entry.world !== 'MAIN').js) await page.addScriptTag({ content: fs.readFileSync('extension/' + script, 'utf8') });
     const target = page.locator('[data-light-subtitle] .target').filter({ hasText: '欢迎学习检索增强生成。' });
     await target.waitFor({ timeout: 15000 });
     const bounds = await target.boundingBox();

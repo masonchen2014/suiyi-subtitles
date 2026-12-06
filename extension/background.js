@@ -103,7 +103,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'reportStatus' && isSupported(sender)) {
     const phases = ['disabled', 'configuration', 'loading', 'missing', 'reading', 'translating', 'translated', 'error', 'direct'];
     if (!phases.includes(message.phase)) return;
-    chrome.storage.local.set({ lastRuntimeStatus: { tabId: sender.tab.id, version: chrome.runtime.getManifest().version, phase: message.phase, updatedAt: Date.now() } });
+    chrome.storage.local.set({ lastRuntimeStatus: { tabId: sender.tab.id, version: chrome.runtime.getManifest().version, phase: message.phase, hasTimeline: message.hasTimeline === true, updatedAt: Date.now() } });
     sendResponse({ ok: true }); return;
   }
   if (message.type === 'openSettings' && isSupported(sender)) {

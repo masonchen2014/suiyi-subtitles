@@ -122,5 +122,5 @@ globalThis.SuiyiModels = (() => {
   function cacheIdentity(config, text, context = {}) {
     return JSON.stringify([3, config.protocol, config.baseUrl, config.model, config.targetLanguage, text, translationContext(context, text, config.targetLanguage)]);
   }
-  return { buildVersion: '0.5.1', presets, readConfig, normalize, permissionOrigin, request, parse, translate, cacheIdentity };
+  return { buildVersion: '0.5.2', presets, readConfig, normalize, permissionOrigin, request, parse, translate, cacheIdentity };
 })();
